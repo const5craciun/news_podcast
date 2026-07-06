@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:openrouter.ai)",
+      "WebFetch(domain:ai.pydantic.dev)",
+      "WebFetch(domain:pydantic.dev)",
+      "mcp__composio__COMPOSIO_SEARCH_TOOLS",
+      "Bash(git init *)",
+      "Bash(git add *)"
+    ]
+  }
+}

@@ -1,0 +1,127 @@
+# ═══════════════════════════════════════════════════════════════════
+# News Podcast AI — Configuration
+# ═══════════════════════════════════════════════════════════════════
+#
+# Edit this file to configure news sources, model IDs, and behavior.
+# Secrets (API keys) go in .env — never in this file.
+#
+# Model IDs follow OpenRouter's format: provider/model-name
+# Examples:
+#   - google/gemini-2.5-flash        (fast, cheap search/fetch)
+#   - anthropic/claude-sonnet-4.6    (strong summarization)
+#   - openai/gpt-4o-mini             (balanced)
+#   - microsoft/mai-voice-2             (TTS; see supported voices via OpenRouter models API)
+# ═══════════════════════════════════════════════════════════════════
+
+# ── News Sources ──────────────────────────────────────────────────
+# Each source is resolved in this priority order:
+#   1. rss_url     — parse an RSS/Atom feed (most reliable)
+#   2. scrape_url  — scrape the page for article links (newsletters w/o a feed)
+#   3. search_query — Serper.dev Google Search (fallback)
+news_sources:
+  - name: "Superhuman AI"
+    url: "https://www.superhuman.ai/"
+    # Daily AI newsletter; no public RSS feed, so scrape the homepage for issues.
+    scrape_url: "https://www.superhuman.ai/"
+
+  - name: "The Rundown AI"
+    url: "https://www.therundown.ai/"
+    # Daily AI newsletter; dates aren't always visible, so scrape latest issues.
+    scrape_url: "https://www.therundown.ai/"
+
+  - name: "Forward Future AI"
+    url: "https://www.forwardfuture.ai/"
+    # Daily AI newsletter; scrape the homepage for the latest articles.
+    scrape_url: "https://www.forwardfuture.ai/"
+
+  - name: "Hacker News"
+    url: "https://news.ycombinator.com/"
+    # Front page via RSS; the pipeline filters/dedupes downstream.
+    rss_url: "https://news.ycombinator.com/rss"
+
+  - name: "TechCrunch AI"
+    url: "https://techcrunch.com/category/artificial-intelligence/"
+    # TechCrunch's AI category exposes a dedicated feed.
+    rss_url: "https://techcrunch.com/category/artificial-intelligence/feed/"
+
+# ── Model IDs ──────────────────────────────────────────────────────
+# Web search is handled by Serper (no LLM), so `search` is unused.
+# Override at runtime with environment variables, e.g.:
+#   NEWS_PODCAST_MODEL_SUMMARIZE=anthropic/claude-sonnet-4.6
+model_ids:
+  fetch: "google/gemini-2.5-flash"           # Model that drives the web_fetch tool
+  summarize: "anthropic/claude-sonnet-4.6"   # Model for summarization & script writing
+  tts: "microsoft/mai-voice-2"              # TTS model (speech endpoint)
+  # Voices are model-specific. To list: GET /api/v1/models?output_modalities=speech
+  tts_voice: "en-US-Harper:MAI-Voice-2"
+
+# ── Web Search (Serper) ───────────────────────────────────────────
+# Set SERPER_API_KEY in .env. Get a key at https://serper.dev
+search:
+  max_results_per_source: 5
+  max_age_hours: 36
+  max_articles_total: 0
+
+history:
+  enabled: true
+  days: 7
+  file: "output/history.jsonl"
+
+# ── Article Fetch (built-in web_fetch tool) ───────────────────────
+fetch:
+  max_content_length: 8000   # Max characters of page content passed to the model
+
+# ── TTS Provider ───────────────────────────────────────────────────
+# Choose between OpenRouter TTS and Replicate TTS.
+tts:
+  provider: "openrouter"   # openrouter | replicate
+  replicate_version: "minimax/speech-2.6-turbo"
+  replicate_voice_id: "English_Insightful_Speaker"
+  replicate_audio_format: "mp3"
+
+# ── Pricing (USD) — used to estimate run cost in the report ────────
+# LLM prices are per 1,000,000 tokens; TTS prices per 1,000,000 characters.
+# Update these to match current OpenRouter pricing for accurate estimates.
+pricing:
+  models:
+    "google/gemini-2.5-flash":
+      input: 0.30
+      output: 2.50
+    "anthropic/claude-sonnet-4.6":
+      input: 3.00
+      output: 15.00
+  default:
+    input: 1.00
+    output: 3.00
+  tts_per_million_chars:
+    "microsoft/mai-voice-2": 15.00
+  tts_default_per_million_chars: 15.00
+
+# ── Observability (Pydantic Logfire) ──────────────────────────────
+# Traces every model/tool/HTTP call. Set LOGFIRE_TOKEN in .env to send
+# data to Logfire; otherwise instrumentation runs locally only.
+observability:
+  logfire_enabled: true
+  service_name: "news-podcast"
+  send_to_logfire: "if-token-present"
+
+# ── Retry Configuration ───────────────────────────────────────────
+retry:
+  max_retries: 3
+  backoff_base_seconds: 2.0
+
+# ── Schedule ──────────────────────────────────────────────────────
+schedule:
+  cron_expression: "0 7 * * *"  # Daily at 7:00 AM local time
+  enabled: true
+
+# ── Output ────────────────────────────────────────────────────────
+output:
+  directory: "output"
+  filename_pattern: "news_podcast_{date}.mp3"
+
+# ── Logging ───────────────────────────────────────────────────────
+logging:
+  level: "INFO"           # DEBUG, INFO, WARNING, ERROR
+  format: "console"        # "json" or "console"
+  file: "logs/pipeline.log"  # Optional: write logs to file
