@@ -55,6 +55,43 @@ model_ids:
   # Voices are model-specific. To list: GET /api/v1/models?output_modalities=speech
   tts_voice: "en-US-Harper:MAI-Voice-2"
 
+# ── Prompts ────────────────────────────────────────────────────────
+# Edit the prompts sent to the LLM here. Only the "summarize" step uses an
+# LLM — search, fetch and TTS are deterministic and have no prompts.
+#
+# Placeholders (substituted literally):
+#   user_prompt_template : {today}, {articles_text}
+#   article_template     : {index}, {title}, {source_name}, {url}, {content}
+#
+# The `|` starts a YAML block scalar: everything indented below is the raw
+# multi-line string (newlines preserved).
+prompts:
+  summarize:
+    system_prompt: |-
+      You are a professional news podcast scriptwriter. Create an engaging, conversational podcast script from the provided news articles.
+
+      Hard constraint: keep the ENTIRE script within 150 tokens total. Do not truncate; instead, summarize more aggressively. If multiple articles are provided, cover at most 1 segment and combine the rest into a single brief mention.
+
+      Structure:
+      1. intro: A warm welcome with date and overview.
+      2. segments: For each article, a 2-3 sentence summary with 2-3 key points.
+      3. outro: Brief closing wrapping up the episode.
+      4. full_text: Complete TTS-ready script combining all parts into flowing speech.
+
+      IMPORTANT: full_text must be the complete script — do not truncate.
+    user_prompt_template: |-
+      Today is {today}. Create a news podcast script from these articles.
+
+      {articles_text}
+    article_template: |
+
+      --- ARTICLE {index} ---
+      Title: {title}
+      Source: {source_name}
+      URL: {url}
+      Content:
+      {content}
+
 # ── Web Search (Serper) ───────────────────────────────────────────
 # Set SERPER_API_KEY in .env. Get a key at https://serper.dev
 search:

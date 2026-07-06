@@ -113,15 +113,6 @@ class PipelineState:
         )
 
     @property
-    def is_complete(self) -> bool:
-        """True if the pipeline finished (audio was generated or no news)."""
-        if self.audio_output is not None:
-            return True
-        if not self.has_news:
-            return True
-        return False
-
-    @property
     def failed_steps(self) -> list[StepResult]:
         """List of steps that failed."""
         return [s for s in self.steps.values() if s.status == StepStatus.FAILED]

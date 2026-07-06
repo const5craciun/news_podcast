@@ -23,7 +23,63 @@ if TYPE_CHECKING:
     from .agents import PipelineDeps
 
 
+# ── Default step prompts ───────────────────────────────────────────────────
+# These are the built-in prompts used when `prompts:` is not overridden in
+# config.yaml. Edit them in config.yaml to tweak behaviour without touching code.
+
+DEFAULT_SUMMARIZE_SYSTEM_PROMPT = (
+    "You are a professional news podcast scriptwriter. Create an engaging, "
+    "conversational podcast script from the provided news articles.\n\n"
+    "Hard constraint: keep the ENTIRE script within 150 tokens total. "
+    "Do not truncate; instead, summarize more aggressively. If multiple "
+    "articles are provided, cover at most 1 segment and combine the rest "
+    "into a single brief mention.\n\n"
+    "Structure:\n"
+    "1. intro: A warm welcome with date and overview.\n"
+    "2. segments: For each article, a 2-3 sentence summary with 2-3 key points.\n"
+    "3. outro: Brief closing wrapping up the episode.\n"
+    "4. full_text: Complete TTS-ready script combining all parts into flowing speech.\n\n"
+    "IMPORTANT: full_text must be the complete script — do not truncate."
+)
+
+# Placeholders: {today}, {articles_text}
+DEFAULT_SUMMARIZE_USER_TEMPLATE = (
+    "Today is {today}. Create a news podcast script from these articles.\n\n"
+    "{articles_text}"
+)
+
+# Placeholders: {index}, {title}, {source_name}, {url}, {content}
+DEFAULT_SUMMARIZE_ARTICLE_TEMPLATE = (
+    "\n--- ARTICLE {index} ---\n"
+    "Title: {title}\nSource: {source_name}\nURL: {url}\n"
+    "Content:\n{content}\n"
+)
+
+
 # ── Configuration sub-models ───────────────────────────────────────────────
+
+class SummarizePrompts(BaseModel):
+    """Prompts for the summarize step (the only LLM-driven pipeline step).
+
+    ``user_prompt_template`` supports the ``{today}`` and ``{articles_text}``
+    placeholders. ``article_template`` supports ``{index}``, ``{title}``,
+    ``{source_name}``, ``{url}`` and ``{content}``. Placeholders are substituted
+    literally (not via ``str.format``), so article text containing braces is safe.
+    """
+
+    system_prompt: str = Field(default=DEFAULT_SUMMARIZE_SYSTEM_PROMPT)
+    user_prompt_template: str = Field(default=DEFAULT_SUMMARIZE_USER_TEMPLATE)
+    article_template: str = Field(default=DEFAULT_SUMMARIZE_ARTICLE_TEMPLATE)
+
+
+class PromptsConfig(BaseModel):
+    """Editable prompts for each LLM-driven pipeline step.
+
+    Only the summarize step uses an LLM; search, fetch and TTS are deterministic
+    and have no prompts.
+    """
+
+    summarize: SummarizePrompts = Field(default_factory=SummarizePrompts)
 
 class RetryConfig(BaseModel):
     """Retry behaviour for pipeline steps."""
@@ -143,6 +199,7 @@ class AppConfig(BaseModel):
 
     news_sources: list[NewsSource] = Field(default_factory=list)
     model_ids: ModelIds
+    prompts: PromptsConfig = Field(default_factory=PromptsConfig)
     search: SearchConfig = Field(default_factory=SearchConfig)
     history: HistoryConfig = Field(default_factory=HistoryConfig)
     fetch: FetchConfig = Field(default_factory=FetchConfig)
@@ -244,10 +301,11 @@ class AppConfig(BaseModel):
             openrouter_app_title=os.environ.get("OPENROUTER_APP_TITLE", ""),
             serper_api_key=serper_key,
             pricing=self.pricing,
-            fetch_model=OpenRouterModel(self.model_ids.fetch, provider=provider),
             summarize_model=OpenRouterModel(self.model_ids.summarize, provider=provider),
-            fetch_model_id=self.model_ids.fetch,
             summarize_model_id=self.model_ids.summarize,
+            summarize_system_prompt=self.prompts.summarize.system_prompt,
+            summarize_user_prompt_template=self.prompts.summarize.user_prompt_template,
+            summarize_article_template=self.prompts.summarize.article_template,
             max_results_per_source=self.search.max_results_per_source,
             max_articles_total=self.search.max_articles_total,
             max_age_hours=self.search.max_age_hours,

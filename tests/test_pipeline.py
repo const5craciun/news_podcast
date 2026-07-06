@@ -42,7 +42,6 @@ class TestPipelineState:
         assert state.run_id is not None
         assert state.has_news is True
         assert state.search_results is None
-        assert state.is_complete is False
 
     def test_with_output_immutable(self) -> None:
         state1 = PipelineState()
@@ -89,18 +88,6 @@ class TestPipelineState:
         failed = state.failed_steps
         assert len(failed) == 1
         assert failed[0].step_name == "fetch"
-
-    def test_is_complete_without_news(self) -> None:
-        state = PipelineState(has_news=False)
-        assert state.is_complete is True
-
-    def test_is_complete_with_audio(self) -> None:
-        from news_podcast.schema import AudioOutput
-
-        state = PipelineState(
-            audio_output=AudioOutput(file_path="out.mp3")
-        )
-        assert state.is_complete is True
 
 
 class TestPipelineFlow:

@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 
-from pydantic_ai import Agent
+from pydantic_ai import Agent, RunContext
 
 from ..cost import record_llm_usage
 from ..schema import PodcastScript
@@ -22,21 +22,13 @@ summarize_agent = Agent[PipelineDeps, PodcastScript](
     output_type=PodcastScript,
     deps_type=PipelineDeps,
     defer_model_check=True,
-    system_prompt=(
-        "You are a professional news podcast scriptwriter. Create an engaging, "
-        "conversational podcast script from the provided news articles.\n\n"
-        "Hard constraint: keep the ENTIRE script within 150 tokens total. "
-        "Do not truncate; instead, summarize more aggressively. If multiple "
-        "articles are provided, cover at most 1 segment and combine the rest "
-        "into a single brief mention.\n\n"
-        "Structure:\n"
-        "1. intro: A warm welcome with date and overview.\n"
-        "2. segments: For each article, a 2-3 sentence summary with 2-3 key points.\n"
-        "3. outro: Brief closing wrapping up the episode.\n"
-        "4. full_text: Complete TTS-ready script combining all parts into flowing speech.\n\n"
-        "IMPORTANT: full_text must be the complete script — do not truncate."
-    ),
 )
+
+
+@summarize_agent.system_prompt
+def _summarize_system_prompt(ctx: RunContext[PipelineDeps]) -> str:
+    """Return the configurable system prompt (see `prompts.summarize` in config.yaml)."""
+    return ctx.deps.summarize_system_prompt
 
 
 async def run_summarize(
@@ -54,14 +46,19 @@ async def run_summarize(
     articles_text = ""
     for i, article in enumerate(articles, 1):
         content = article.content[:4000] if len(article.content) > 4000 else article.content
+        # Substitute placeholders literally (content may contain braces).
         articles_text += (
-            f"\n--- ARTICLE {i} ---\n"
-            f"Title: {article.title}\nSource: {article.source_name}\nURL: {article.url}\n"
-            f"Content:\n{content}\n"
+            deps.summarize_article_template.replace("{index}", str(i))
+            .replace("{title}", article.title)
+            .replace("{source_name}", article.source_name)
+            .replace("{url}", str(article.url))
+            .replace("{content}", content)
         )
 
     today = datetime.now(timezone.utc).strftime("%B %d, %Y")
-    prompt = f"Today is {today}. Create a news podcast script from these articles.\n\n{articles_text}"
+    prompt = deps.summarize_user_prompt_template.replace("{today}", today).replace(
+        "{articles_text}", articles_text
+    )
 
     try:
         result = await summarize_agent.run(

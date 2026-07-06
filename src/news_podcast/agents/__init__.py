@@ -31,10 +31,12 @@ class PipelineDeps:
     openrouter_app_title: str = ""
     serper_api_key: str = ""
     pricing: PricingConfig | None = None
-    fetch_model: Any = field(default=None)         # OpenRouterModel instance
     summarize_model: Any = field(default=None)     # OpenRouterModel instance
-    fetch_model_id: str = ""                         # e.g. "google/gemini-2.5-flash"
     summarize_model_id: str = ""                     # e.g. "anthropic/claude-sonnet-4.6"
+    # Prompts for the summarize step (sourced from config `prompts:` section)
+    summarize_system_prompt: str = ""
+    summarize_user_prompt_template: str = ""         # placeholders: {today}, {articles_text}
+    summarize_article_template: str = ""             # placeholders: {index}, {title}, {source_name}, {url}, {content}
     max_results_per_source: int = 5
     max_articles_total: int = 0
     max_age_hours: int = 36
